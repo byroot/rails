@@ -33,8 +33,11 @@ module ActiveRecord
               raise e
             ensure
               begin
-                transaction(requires_new: true) do
-                  execute(search_path_tables.collect { |name, _table| "ALTER TABLE #{quote_table_name(name)} ENABLE TRIGGER ALL" }.join(";"))
+                # The triggers were disabled for every connection, so this has to run even past the deadline.
+                ActiveSupport.with_deadline(ActiveSupport::Deadline::Null) do
+                  transaction(requires_new: true) do
+                    execute(search_path_tables.collect { |name, _table| "ALTER TABLE #{quote_table_name(name)} ENABLE TRIGGER ALL" }.join(";"))
+                  end
                 end
               rescue ActiveRecord::ActiveRecordError
               end

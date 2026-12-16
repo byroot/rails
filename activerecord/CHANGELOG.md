@@ -1,3 +1,18 @@
+*   Respect the executor deadline when acquiring connections and running queries.
+
+    Connection checkout waits no longer than what remains of `ActiveSupport.deadline`,
+    and `ActiveRecord::DeadlineExceededError` is raised once it is past. It is rendered
+    as `503 Service Unavailable`.
+
+    The Trilogy adapter also shortens its connect and query timeouts to fit in the
+    deadline. The other adapters only check it before sending a query, which we
+    intend to improve as their drivers gain the ability to adjust timeouts dynamically.
+
+    Once the deadline is exceeded, the connection is discarded, and its open
+    transactions are rolled back by the database.
+
+    *Jean Boussier*
+
 *   Fix the PostgreSQL adapter raising `NoMethodError: undefined method 'add_coder'`
     when it reconnects after `ActiveRecord.default_timezone` changed.
 
