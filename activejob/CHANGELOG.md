@@ -1,3 +1,9 @@
+*   Add `config.active_job.execution_timeout` to set a cooperative deadline for each job.
+
+    See `ActiveSupport.deadline`.
+
+    *Jean Boussier*
+
 *   Schedule jobs by the calendar when `wait:` is a calendar duration.
 
     `MyJob.set(wait: 1.month).perform_later` converted the wait to the length

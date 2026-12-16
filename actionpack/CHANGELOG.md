@@ -1,3 +1,13 @@
+*   Add `config.action_dispatch.request_timeout` to set a cooperative deadline for each request.
+
+    See `ActiveSupport.deadline`.
+
+    *Jean Boussier*
+
+*   Respond with `503 Service Unavailable` to `ActiveSupport::Deadline::Exceeded`.
+
+    *Jean Boussier*
+
 *   Keep `private` in a `Cache-Control: private, no-cache` header.
 
     The header was reduced to `no-cache`, which lets shared caches such as CDNs
