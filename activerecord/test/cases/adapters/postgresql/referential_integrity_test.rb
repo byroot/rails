@@ -189,6 +189,32 @@ class PostgreSQLReferentialIntegrityTest < ActiveRecord::PostgreSQLTestCase
     end
   end
 
+  # Outside a transaction, as in an app: the DISABLE is committed, and the deadline discards the session.
+  uses_transaction :test_re_enables_triggers_of_the_session_search_path_once_the_deadline_discarded_it
+  def test_re_enables_triggers_of_the_session_search_path_once_the_deadline_discarded_it
+    @connection.execute("CREATE SCHEMA ri_tenant")
+    @connection.execute("CREATE TABLE ri_tenant.ri_tenant_parents (id bigserial PRIMARY KEY)")
+    @connection.execute("CREATE TABLE ri_tenant.ri_tenant_children (id bigserial PRIMARY KEY, parent_id bigint NOT NULL REFERENCES ri_tenant.ri_tenant_parents)")
+    search_path_was = @connection.schema_search_path
+    @connection.schema_search_path = "ri_tenant"
+
+    @connection.stub(:supports_enforced_foreign_keys?, false) do
+      deadline = ActiveSupport::Deadline.new(60)
+      ActiveSupport.with_deadline(deadline) do
+        @connection.disable_referential_integrity do
+          assert_not_empty disabled_triggers("ri_tenant.ri_tenant_children")
+          deadline.close
+          assert_raises(ActiveRecord::DeadlineExceededError) { @connection.execute("SELECT 1") }
+        end
+      end
+    end
+
+    assert_empty disabled_triggers("ri_tenant.ri_tenant_children")
+  ensure
+    @connection.execute("DROP SCHEMA IF EXISTS ri_tenant CASCADE")
+    @connection.schema_search_path = search_path_was
+  end
+
   def test_disables_foreign_keys_of_a_table_shadowed_by_a_same_named_one_on_the_search_path
     skip unless @connection.supports_enforced_foreign_keys?
 

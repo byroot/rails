@@ -9,10 +9,13 @@ module ActiveRecord
             toggle_foreign_key_enforcement(current_schemas_only: true, &block)
           else
             original_exception = nil
+            # Qualified: past the deadline, the cleanup runs on a new session,
+            # whose search path may not be the one set on this one.
+            tables = search_path_tables.map { |_name, table, schema| "#{quote_column_name(schema)}.#{quote_column_name(table)}" }
 
             begin
               transaction(requires_new: true) do
-                execute(search_path_tables.collect { |name, _table| "ALTER TABLE #{quote_table_name(name)} DISABLE TRIGGER ALL" }.join(";"))
+                execute(tables.collect { |name| "ALTER TABLE #{name} DISABLE TRIGGER ALL" }.join(";"))
               end
             rescue ActiveRecord::ActiveRecordError => e
               original_exception = e
@@ -36,7 +39,7 @@ module ActiveRecord
                 # The triggers were disabled for every connection, so this has to run even past the deadline.
                 ActiveSupport.with_deadline(ActiveSupport::Deadline::Null) do
                   transaction(requires_new: true) do
-                    execute(search_path_tables.collect { |name, _table| "ALTER TABLE #{quote_table_name(name)} ENABLE TRIGGER ALL" }.join(";"))
+                    execute(tables.collect { |name| "ALTER TABLE #{name} ENABLE TRIGGER ALL" }.join(";"))
                   end
                 end
               rescue ActiveRecord::ActiveRecordError
